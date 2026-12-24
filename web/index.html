@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wiredfly: reanimate a real fly brain</title>
+<meta name="description" content="A real fruit fly's brain wiring (MaleCNS v1.0, 166,700 neurons), stitched into a simulated body and a platformer level. Replay its recorded runs and cut the wires our code plugs into it, or run the whole brain live in your browser.">
+<meta name="theme-color" content="#06080b">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tanmaythanvi.github.io/wiredfly/">
+<meta property="og:title" content="Wiredfly: a real fly's whole brain, live in your browser">
+<meta property="og:description" content="The MaleCNS wiring map (166,700 neurons, 25.6 million connections) running live on your GPU, plus recorded runs in a physics body and a game. Cut our code's wires and see what its own neurons do.">
+<meta property="og:image" content="https://tanmaythanvi.github.io/wiredfly/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The fly's brain in a glass jar, its escape neurons firing, with our electrode plugged into its danger cells">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="css/app.css">
+<script>
+  // The brain jar's MaleCNS packs (the Lab and the Operating table) start downloading at once, not after the 3D code.
+  // js/brp.js takes each early download once. A script rather than <link rel=preload>, which Safari fetched twice.
+  window.__early = {};
+  // only where a jar is drawn: the Lab (the default view) and the Operating table
+  if (!location.hash || /^#(lab|table)/.test(location.hash)) for (const n of ['somata', 'shells', 'readouts']) {
+    const u = 'data/brain/' + n + '.brp';
+    window.__early[u] = fetch(u).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+  }
+</script>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three-0.170.0/build/three.module.js", "three/addons/": "./vendor/three-0.170.0/examples/jsm/" } }
+</script>
+<link rel="modulepreload" href="vendor/three-0.170.0/build/three.module.js">
+</head>
+<body>
+<a class="skip-link" href="#" id="skipLink">Skip to content</a>
+<header class="top">
+  <a class="logo" href="#lab" aria-label="Wiredfly home">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="#c6ff4a" stroke-width="2"/><path d="M9 13h14M9 19h14M12 10v6M16 10v6M20 10v6M12 16v6M16 16v6M20 16v6" stroke="#ffb020" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <b>WIRED<i>FLY</i></b>
+  </a>
+  <nav class="nav" aria-label="Views">
+    <a href="#lab" data-view="lab">Lab</a>
+    <a href="#table" data-view="table"><span class="long">Operating table</span><span class="short">Live</span> <i class="live-dot" aria-hidden="true"></i></a>
+    <a href="#tour" data-view="tour">Tour</a>
+    <a href="#evidence" data-view="evidence">Results</a>
+    <a href="#how" data-view="how"><span class="long">How it works</span><span class="short">How</span></a>
+  </nav>
+  <div class="credit">Brain map: <a href="https://www.janelia.org/project-team/flyem" target="_blank" rel="noopener">MaleCNS v1.0</a>, Berg et al., Cell 2026 (CC BY 4.0)</div>
+</header>
+
+<main>
+<!-- ============================== LAB ============================== -->
+<section id="view-lab" class="view lab" aria-label="Lab">
+  <div class="panel arena-wrap">
+    <div class="arena-frame" id="arenaFrame">
+      <iframe id="arena" title="Replay of the recorded run" tabindex="-1" hidden></iframe>
+      <img class="poster" id="poster" alt="" src="img/poster.jpg" onerror="this.remove()">
+      <div class="intro" id="intro">
+        <h1>Reanimate a <em>real</em> fly brain.</h1>
+        <p>This is the wiring of one real male fruit fly: 166,700 neurons, mapped by electron microscopy. We ran it as a
+          simulated brain, stitched it to a physics fly body and dropped it into a platformer level.</p>
+        <p class="keep">It walked the level, fired its tongue neuron at coins and jumped clear of enemies. Then we started cutting
+          the wires our code had plugged into it. <strong>How much of it was really the fly?</strong></p>
+        <p class="intro-answer keep"><b>Short answer:</b> its own wiring did the walking and the stopping; spotting danger was
+          our code. <a href="#evidence">See the numbers</a></p>
+        <div class="facts" aria-label="What is stitched together"><span><b>Brain:</b> MaleCNS v1.0 wiring</span><span><b>Neurons:</b> Shiu et al. 2024 model</span><span><b>Body:</b> NeuroMechFly</span><span><b>World:</b> a platformer level</span></div>
+        <div class="intro-go">
+          <button class="reanimate" id="reanimateIntro" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg>Reanimate
+          </button>
+          <a class="to-table" href="#table"><i class="live-dot" aria-hidden="true"></i><span>Or put the whole brain on the operating table, <b>live</b></span></a>
+        </div>
+        <p class="intro-tour keep">New here? <a href="#tour">Take the five-minute tour</a>: seven steps, each one click.</p>
+      </div>
+      <div class="loading" id="loading" hidden><canvas id="bolt"></canvas><div class="msg" id="loadingMsg">Reanimating</div><div class="bar"><i></i></div></div>
+      <div class="stripes-again skipnote" id="skipNote" hidden><span id="skipText"></span>
+        <button type="button" class="btn" id="skipBtn">Skip to the end</button></div>
+      <div class="endcard" id="endCard" role="status" hidden>
+        <p id="endVerdict"></p>
+        <div class="endgo"><a class="btn" id="endNext" href="#lab">Next</a><button class="btn" id="endAgain" type="button">Watch again</button></div>
+      </div>
+    </div>
+    <div class="phone-caps" id="phoneCaps" hidden aria-live="off"></div>
+    <div class="player" id="player">
+      <button class="btn icon" id="playBtn" type="button" aria-label="Play" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path id="playIcon" d="M7 5v14l12-7z" fill="currentColor"/></svg>
+      </button>
+      <button class="btn icon" id="restartBtn" type="button" aria-label="Restart" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a7 7 0 1 1-6.6 4.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5 4v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="seg" role="group" aria-label="Playback speed">
+        <button type="button" data-rate="1" aria-pressed="true">1×</button>
+        <button type="button" data-rate="0.5" aria-pressed="false">0.5×</button>
+        <button type="button" data-rate="0.25" aria-pressed="false">0.25×</button>
+      </div>
+      <button class="btn" id="nextBtn" type="button" disabled>Next event
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14l9-7zM17 5h2v14h-2z" fill="currentColor"/></svg>
+      </button>
+      <button class="btn lab-share" id="labShare" type="button" title="Copy a link that opens this setup and plays it">Copy link</button>
+      <span class="runlabel" id="runLabel"></span>
+      <span class="time" id="timeLabel">t = 0.000 s</span>
+    </div>
+  </div>
+
+  <div class="panel jar-wrap" id="jarWrap">
+    <div class="panel-h" role="heading" aria-level="2">Brain jar <span class="sub" id="jarSub">the MaleCNS map</span></div>
+    <div class="jar-legend" aria-hidden="true">
+      <div style="color:var(--jump)"><i style="background:var(--jump)"></i>escape neuron (GF)</div>
+      <div style="color:var(--go)"><i style="background:var(--go)"></i>walking neurons (DNg100)</div>
+      <div style="color:var(--stop)"><i style="background:var(--stop)"></i>stop-signal candidates</div>
+      <div style="color:var(--tongue)"><i style="background:var(--tongue)"></i>tongue neuron (MN9), sugar cells</div>
+      <div style="color:var(--input)"><i style="background:var(--input)"></i>danger cells, motion cells</div>
+      <div class="cable"><i></i>our code's wires</div>
+    </div>
+    <div class="stage"><canvas id="jar" aria-label="3D brain map: drag to rotate" role="img"></canvas></div>
+    <div class="jar-tags" id="jarTags"></div>
+    <div class="jar-hint">drag to rotate · scroll to zoom</div>
+    <div class="jar-credit">MaleCNS v1.0, Berg et al., Cell 2026 (CC BY 4.0)</div>
+  </div>
+
+  <div class="panel timeline-wrap">
+    <div class="panel-h" role="heading" aria-level="2">Timeline <span class="sub">its neurons' spikes and our code's inputs · click to seek</span></div>
+    <div class="stage tl"><canvas id="timeline" aria-label="Spike raster and events; click to seek, or use Next event below to jump from event to event"></canvas></div>
+  </div>
+
+  <div class="panel switch" id="switchboard">
+    <div class="panel-h" role="heading" aria-level="2">Switchboard <span class="sub">pick a brain, cut our wires</span></div>
+    <div class="rows">
+      <div class="sw">
+        <div class="sw-name">BRAIN<small>which wiring</small></div>
+        <div>
+          <div class="knife" role="group" aria-label="Brain wiring">
+            <button type="button" class="real" data-key="brain" data-val="real">Real wiring</button>
+            <button type="button" class="scr" data-key="brain" data-val="scrambled">Scrambled</button>
+          </div>
+        </div>
+        <p class="sw-desc" id="desc-brain"></p>
+      </div>
+      <div class="sw">
+        <div class="sw-name">WALK<small>our wire</small></div>
+        <div>
+          <div class="knife" role="group" aria-label="WALK wire">
+            <button type="button" class="plug" data-key="walk" data-val="plugged">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M7 8h10v4a5 5 0 0 1-10 0zM12 17v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Plugged</button>
+            <button type="button" class="cut" data-key="walk" data-val="cut">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Cut</button>
+          </div>
+        </div>
+        <p class="sw-desc" id="desc-walk"></p>
+      </div>
+      <div class="sw">
+        <div class="sw-name">SENSES<small>our shortcuts</small></div>
+        <div>
+          <div class="knife" role="group" aria-label="SENSES wire">
+            <button type="button" class="plug" data-key="senses" data-val="plugged">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M7 8h10v4a5 5 0 0 1-10 0zM12 17v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Plugged</button>
+            <button type="button" class="cut" data-key="senses" data-val="cut">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Cut</button>
+          </div>
+        </div>
+        <p class="sw-desc" id="desc-senses"></p>
+      </div>
+    </div>
+    <div class="go">
+      <button class="reanimate small" id="reanimate" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg>Reanimate</button>
+      <span class="note" id="goNote">Plays the real recorded run for this setup.</span>
+    </div>
+  </div>
+
+  <div class="panel score" id="scoreboard">
+    <div class="panel-h" role="heading" aria-level="2">Scoreboard <span class="sub" id="scoreSub"></span></div>
+    <div class="verdict" id="verdict" aria-live="polite"></div>
+    <div class="grid" id="scoreGrid"></div>
+    <div class="foot">
+      <span><span class="chip fly">fly</span> its own simulated neurons</span>
+      <span><span class="chip ours">our code</span> our program, rule or shortcut</span>
+      <span><span class="chip both">both</span> its spike, our action</span>
+      <span><span class="chip luck">luck</span> not a reaction</span>
+      <span id="scoreSource"></span>
+    </div>
+    <a class="to-live" id="toLive" href="#table"><i class="live-dot" aria-hidden="true"></i><span id="toLiveText"></span></a>
+  </div>
+</section>
+
+<!-- ============================== OPERATING TABLE ============================== -->
+<section id="view-table" class="view optable" hidden aria-label="Operating table">
+  <div class="panel tgate" id="tableGate">
+    <canvas id="tbolt" aria-hidden="true"></canvas>
+    <div class="tgate-in">
+      <p class="chip live">Live</p>
+      <h1>The whole brain, <em>on the table</em>.</h1>
+      <p>All 166,700 neurons and 25,582,837 connections of the MaleCNS wiring map, running live on your graphics card.
+        It is the same neuron model as the recorded runs, with the same settings. No body and no level this time: just
+        the brain, our electrodes, and your scalpel.</p>
+      <ul class="facts">
+        <li>Checked spike for spike against our simulator</li>
+        <li id="gateSize">About 40 MB to download, once</li>
+        <li>Needs WebGPU (Chrome, Edge or Firefox)</li>
+      </ul>
+      <button class="reanimate" id="assemble" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg>Assemble the brain
+      </button>
+      <div class="gate-progress" id="gateProgress" hidden><div class="msg" id="gateMsg"></div><div class="gbar"><i id="gateBar"></i></div></div>
+      <p class="gate-note" id="gateNote"></p>
+    </div>
+    <figure class="gate-rec">
+      <video id="gateVideo" src="media/table-demo.mp4" poster="media/table-demo.jpg" muted loop playsinline controls
+        preload="none" aria-label="A 21-second recording of the Operating table"></video>
+      <figcaption>A 21-second recording, made in Chrome on a laptop with built-in graphics: the moving stripes, the sugar,
+        the snip and the silencing screen.</figcaption>
+    </figure>
+  </div>
+
+  <div class="mini-ro" id="miniRo" hidden aria-hidden="true"></div>
+  <div class="tlive" id="tableLive" hidden>
+    <!-- the jar and its read-outs share one column, so the read-outs stay near the jar on any screen height; the cell
+         fills the grid row, and the column stays in view inside it while the controls scroll -->
+    <div class="tleft-cell"><div class="tleft">
+      <div class="panel tjar-wrap" id="tjarWrap">
+        <div class="panel-h" role="heading" aria-level="2">Brain jar <span class="sub" id="tjarSub">all 166,700 neurons, live</span></div>
+        <div class="jar-legend" aria-hidden="true">
+          <div style="color:var(--jump)"><i style="background:var(--jump)"></i>escape neurons (GF)</div>
+          <div style="color:var(--go)"><i style="background:var(--go)"></i>walking neurons (DNg100)</div>
+          <div style="color:var(--stop)"><i style="background:var(--stop)"></i>stop-signal candidates</div>
+          <div style="color:var(--tongue)"><i style="background:var(--tongue)"></i>tongue neuron (MN9)</div>
+          <div style="color:var(--hazard)"><i style="background:var(--hazard)"></i>cells our electrodes drive</div>
+          <div style="color:#c7d0db"><i style="background:#c7d0db"></i>every other neuron, as it fires</div>
+        </div>
+        <div class="stage"><canvas id="tjar" aria-label="3D brain map with live activity: drag to rotate" role="img"></canvas>
+          <div class="stripes-again" id="stripesAgain" hidden><span>The 1 s of stripes is over.</span>
+            <button type="button" class="btn" id="stripesAgainBtn">Play the stripes again</button></div>
+          <div class="table-hint" id="tableHint">Every electrode is off, so nothing fires: from rest, this model brain has no
+            activity of its own. Switch an electrode on, or set up an experiment.
+            <span class="hint-go"><button type="button" class="btn" data-exp="loom">Try: looming on the left</button>
+            <button type="button" class="btn" id="hintExps">All 8 experiments</button></span></div>
+          <div class="tveil" id="tveil" hidden>
+            <canvas class="tbolt" id="tbolt2" aria-hidden="true"></canvas>
+            <div class="tveil-in"><div class="msg" id="tveilMsg">Assembling the brain</div><div class="gbar"><i id="tveilBar"></i></div>
+              <p id="tveilSub"></p></div>
+          </div>
+        </div>
+        <div class="jar-tags" id="tjarTags"></div>
+        <div class="jar-credit">MaleCNS v1.0, Berg et al., Cell 2026 (CC BY 4.0)</div>
+      </div>
+
+      <div class="panel tscope">
+        <div class="panel-h" role="heading" aria-level="2">Read-outs <span class="sub">the neurons the recorded runs read, live</span>
+          <label class="listen" title="An audio monitor, as on an electrophysiology rig: one click per spike of that read-out. Spikes are read back in short windows, so the clicks inside a window are spread at random: the rate you hear is the model's, the exact click times are not.">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z" fill="currentColor"/></svg>Listen
+            <select id="tListen" aria-label="Listen to a read-out: one click per spike"><option value="">off</option></select></label></div>
+        <p class="persist-note" id="persistNote" role="status" hidden></p>
+        <div class="stage scope-stage"><canvas id="scope" aria-label="Live firing rates of the read-out neurons" role="img" tabindex="0"></canvas></div>
+        <div class="tstats mono" id="tstats"></div>
+      </div>
+    </div></div>
+
+    <div class="panel tcontrols">
+      <div class="panel-h" role="heading" aria-level="2">Electrodes <span class="sub">our input: random spikes at the rate you set</span></div>
+      <div class="electrodes" id="electrodes"></div>
+      <div class="anytype" id="anyType" hidden>
+        <div class="panel-h" role="heading" aria-level="2">Any cell type <span class="sub" id="typeCount"></span></div>
+        <div class="arow">
+          <span class="slabel">Drive</span>
+          <input class="tinput" id="driveType" list="typeList" placeholder="e.g. DNa02" autocomplete="off" spellcheck="false" aria-label="Cell type to drive">
+          <button type="button" class="etog" id="driveTog" aria-pressed="false" aria-label="Drive this cell type: on or off" disabled><i></i></button>
+          <input type="range" id="driveHz" min="0" max="200" step="5" value="100" aria-label="Drive rate in Hz">
+          <output id="driveOut">100 Hz</output>
+        </div>
+        <p class="anote" id="driveNote"></p>
+        <div class="arow watch">
+          <span class="slabel">Watch</span>
+          <input class="tinput" id="watchType" list="typeList" placeholder="e.g. MDN" autocomplete="off" spellcheck="false" aria-label="Cell type to watch">
+          <button class="btn small" id="screenPick" type="button" disabled title="Run the silencing screen on this cell type, with the inputs that are on now">Screen it</button>
+        </div>
+        <p class="anote" id="watchNote"></p>
+        <p class="snote anote-wide">What happens here is the model's answer to your input. We have not checked these one by one.</p>
+        <datalist id="typeList"></datalist>
+      </div>
+      <div class="panel-h" role="heading" aria-level="2">Surgery <span class="sub">change the brain while it runs</span></div>
+      <div class="surgery">
+        <div class="srow"><span class="slabel">Wiring</span>
+          <div class="knife" id="wiringSeg" role="group" aria-label="Wiring">
+            <button type="button" class="real" data-w="real" aria-pressed="true">Real</button>
+            <button type="button" class="scr" data-w="scrambled" aria-pressed="false">Scrambled</button>
+          </div>
+          <button type="button" class="btn small" id="rescramble" hidden>New shuffle</button>
+        </div>
+        <div class="srow"><span class="slabel">Snip</span>
+          <label class="chk"><input type="checkbox" id="snipBox" aria-label="Snip every direct connection from the danger cells to the escape neurons"><span>Every direct connection from the danger cells to the escape neurons</span></label>
+          <span class="snip-count mono" id="snipCount"></span>
+        </div>
+        <div class="srow stack"><span class="slabel">Disconnect</span>
+          <div class="chks" id="disconnect"></div>
+        </div>
+        <div class="xsil" id="xsil" hidden>Also disconnected, from the screen: <b id="xsilName"></b>
+          <button class="btn small" id="xsilClear" type="button">Reconnect</button></div>
+        <p class="snote">Disconnecting is Shiu et al.'s silencing: the cells still fire, but their spikes reach no one.</p>
+      </div>
+      <div class="trun">
+        <button class="btn icon" id="tPlay" type="button" aria-label="Pause" title="Pause or run (Space)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg></button>
+        <button class="btn" id="tReset" type="button" title="Start the brain again from rest, with the same inputs and surgery">Restart</button>
+        <button class="btn" id="tAllOff" type="button" title="Switch every input off and undo all surgery: the real wiring, every connection back">All off</button>
+        <button class="btn" id="tShare" type="button" title="Copy a link to this experiment or screen">Copy link</button>
+        <div class="seg" id="speedSeg" role="group" aria-label="Brain speed">
+          <button type="button" data-speed="0.1" aria-pressed="false">0.1×</button>
+          <button type="button" data-speed="0.5" aria-pressed="false">0.5×</button>
+          <button type="button" data-speed="1" aria-pressed="true">Real time</button>
+        </div>
+      </div>
+      <p class="tstatus" id="tstatus" role="status"></p>
+    </div>
+
+    <div class="panel texps">
+      <div class="panel-h" role="heading" aria-level="2">Experiments <span class="sub">set one up, then watch the read-outs and the jar</span></div>
+      <div class="exp-grid" id="expGrid"></div>
+      <p class="exp-note">The numbers on these cards come from four runs of each experiment in this engine (1 s each,
+        1.5 s with the stripes, 2 s for bitter, 6 s for what outlives the stripes), each with different random input (<code>npm run
+        cards</code> re-measures them; its last run is in <code>engine/live_cards.jsonl</code>).
+        Your run will differ a little.
+        The brain alone: no body, no level, and no learning.</p>
+    </div>
+
+    <div class="panel tscreen" id="tscreen">
+      <div class="panel-h" role="heading" aria-level="2">Screen <span class="sub">which cells does it need? silence them one type at a time</span></div>
+      <p class="scr-lede">Neuroscientists find a circuit's key cells by silencing them one kind at a time and watching what
+        breaks. Your graphics card can do that here while you watch. It reruns an experiment for each cell type with the
+        most synapses onto a read-out neuron, twice, with that type silenced, and ranks what happens. To screen any cell type, watch
+        it under "Any cell type" and press Screen it: it runs with the inputs that are on.</p>
+      <div class="scr-pick" id="scrPick"></div>
+      <div class="scr-status" id="scrStatus" hidden>
+        <span class="mono" id="scrMsg"></span><div class="gbar"><i id="scrBar"></i></div>
+        <button class="btn small" id="scrStop" type="button">Stop</button>
+      </div>
+      <div class="scr-out" id="scrOut"></div>
+      <p class="exp-note" id="scrNote" hidden>Each bar is the average of 2 runs (0.5 s each, 0.8 s with the stripes) on
+        your graphics card, with that cell type silenced in Shiu et al.'s way: the cells still fire, but their spikes reach
+        no one. The candidates are the cell types with the most excitatory synapses onto the read-out in MaleCNS. Rows
+        marked "our input cells" are the cells our electrode drives, a check that the screen works. All of this is the
+        model's answer.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== TOUR ============================== -->
+<section id="view-tour" class="view doc" hidden aria-label="Tour">
+  <p class="chip live">Start here</p>
+  <h1>A five-minute tour.</h1>
+  <p class="lede">For students, teachers, and anyone who has seen a "fruit fly brain plays…" clip. Each step opens the
+    app in the right place and says what to look for. Every step is also a link you can send to a class.</p>
+  <ol class="tour">
+    <li><span class="n">1</span><div><h2>Reanimate a recorded run</h2>
+      <p>Every wire is plugged. A real fly's wiring, in a simulated body, walks the level, touches coins and jumps the
+        enemies. Its escape neuron fired before contact for 48 of 48 enemies. It looks like a player.</p>
+      <a class="btn" href="#lab/brain-real/walk-plugged/senses-plugged/go">Open it</a></div></li>
+    <li><span class="n">2</span><div><h2>Cut our shortcut</h2>
+      <p>With SENSES cut, our code no longer spots the enemies for it. Its escape neuron now warns it in time for 0 of 48.
+        The danger detection was ours.</p>
+      <a class="btn" href="#lab/brain-real/walk-plugged/senses-cut/go">Open it</a></div></li>
+    <li><span class="n">3</span><div><h2>Cut our walking trigger</h2>
+      <p>With WALK cut, its own walking neurons decide when to walk. 16 of 16 flies start walking on their own when the
+        sky stripes move, and stop at every coin. With the wiring scrambled, no fly ever takes a step.</p>
+      <a class="btn" href="#lab/brain-real/walk-cut/senses-plugged/go">Real wiring</a>
+      <a class="btn" href="#lab/brain-scrambled/walk-cut/senses-plugged/go">Scrambled</a></div></li>
+    <li><span class="n">4</span><div><h2>Put the whole brain on the table</h2>
+      <p>All 166,700 neurons running live on your graphics card. The first time, press "Assemble the brain" (about 40 MB).
+        The same moving stripes then switch on its walking neurons in front of you. To hear them, set Listen (above
+        the read-outs) to the walking neurons: one click per spike.</p>
+      <a class="btn" href="#table/stripes">Open it</a></div></li>
+    <li><span class="n">5</span><div><h2>What keeps it still?</h2>
+      <p>Stripes and sugar together: the walking neurons stay off. Disconnect the two stop-signal candidates our code
+        watched, and they still stay off. Something else in the wiring is holding it still.</p>
+      <a class="btn" href="#table/who">Open it</a></div></li>
+    <li><span class="n">6</span><div><h2>Find the backup route</h2>
+      <p>Snip every direct connection from the danger cells to the escape neurons, and the right escape neuron still fires.
+        The screen silences 40 cell types one at a time and ranks which ones it needs. Then ask your own question: watch
+        PVLP151 under Any cell type and press Screen it to see what the relay itself needs.</p>
+      <a class="btn" href="#table/screen-escape">Run the screen</a></div></li>
+    <li><span class="n">7</span><div><h2>Check our work</h2>
+      <p>The controls and their limits, the tests we pre-registered, and the live engine checked spike for spike against
+        the simulator that made the recordings.</p>
+      <a class="btn" href="#evidence">Results</a></div></li>
+  </ol>
+  <div class="callout"><strong>Questions for a class.</strong> Which behaviours belonged to the fly, and which to our
+    code? Why does a scrambled brain go quiet, and what does that prove (and not prove)? If you cut a connection and a
+    behaviour survives, what does that tell you about the brain?</div>
+</section>
+
+<!-- ============================== EVIDENCE ============================== -->
+<section id="view-evidence" class="view doc" hidden aria-label="Results">
+  <p class="chip luck">Results</p>
+  <h1>What its own wiring did, and what our code did.</h1>
+  <p class="lede">The four setups' numbers come from pre-registered runs: each plan was written before its runs existed,
+    and an independent check recomputes them from the raw per-fly records. The escape tests further down come from the
+    initial simulation phase's reports. Counts are shown as k/n.</p>
+  <div class="callout answer"><strong>So how much was the fly?</strong> Its own wiring did the walking and the stopping: with our walking program cut, its walking neurons started it walking when the sky stripes moved, in 16 of 16 flies, and stopped it at 48 of 48 coins. Its tongue neuron fired at 45 of 46 coins its mouthparts reached, with our shortcuts cut. Spotting danger was our code: with only our simple eye model in front of its wiring, its escape neuron warned it in time for 0 of 48 enemies. A scrambled brain never took a step (0 of 16).</div>
+
+  <h2>The four setups, 16 flies per brain</h2>
+  <p>Each setup ran 16 flies on the real wiring and 16 on a scrambled wiring, with the same level, body and code. The
+    Lab replays one recorded fly from each; this table covers all of them.</p>
+  <div id="evidenceTable"></div>
+
+  <h2>Escaping enemies: the shortcut, and what happened without it</h2>
+  <div class="cols two">
+    <div class="stat"><b>11/288</b><span>balls rolled at it with our eye model as its only input: its escape neuron fired before contact (test V2). Our jump then cleared 5/288.</span></div>
+    <div class="stat"><b>10/320</b><span>flat-faced enemies, same route: escape neuron before contact (test F). Cleared 8/320.</span></div>
+    <div class="stat"><b>32/32</b><span>with the shortcut: our code spotted each ball and switched on its danger cells, and its wiring carried that to the escape neuron (test V2).</span></div>
+    <div class="stat"><b>128/128</b><span>a swatter played backwards, moving away, still fired the escape neuron through the same kind of drive (swat test): the shortcut cannot tell danger arriving from danger leaving.</span></div>
+  </div>
+  <p class="stat-note">V2, F and the swat test are the names of pre-registered tests from the November 1–9 simulation phase, the
+    project that made the recorded runs.</p>
+  <div class="callout"><strong>Reading this honestly.</strong> The failure without the shortcut is a failure of one
+    fixed setting of <em>our</em> eye model in front of its wiring, not a finding about real flies. Real flies escape
+    looming objects very well; our optics and motion detector are much simpler than a fly's eye.</div>
+
+  <h2>The scrambled brain, and what it can and cannot show</h2>
+  <p>The scrambled brain keeps every neuron and each neuron's number of connections in and out, but sends every
+    connection to a random partner (a degree-preserving shuffle). Below, a small piece of the escape circuit: the
+    real links, and the same links after the shuffle.</p>
+  <figure>
+    <canvas id="scramble" aria-label="The escape circuit, real and shuffled"></canvas>
+    <figcaption id="scrambleCap">Danger cells (LPLC2 + LC4) to the escape neurons, in the real wiring and after the shuffle. Drawing: 146 right-side danger cells, 140 other neurons and the right escape neuron (MaleCNS v1.0).</figcaption>
+  </figure>
+  <div class="callout"><strong>A weak control.</strong> A fully shuffled brain goes nearly silent, so it does little of
+    anything. It shows that the real wiring's routes matter for these behaviours. It does not show that every exact
+    connection matters. In a separate swat test, a shuffle that keeps each neuron's cell type kept the escape intact
+    (379/384).</div>
+
+  <h2>Why pausing the game would not help</h2>
+  <p>The game already waits for the brain: every 1 ms of game time, the physics, our level code and our eye model step
+    once, and the brain catches up before the next step. Running 64 flies at once, each simulated second took about
+    56 seconds of computing on a cloud GPU, so every replay you see is already sped up from the brain's own pace.</p>
+
+  <h2>The live brain, checked against the runs' simulator</h2>
+  <p>The <a href="#table">Operating table</a> runs the whole brain in your browser with our WebGPU engine. To check that
+    it is the same model as the recorded runs, we gave it and the runs' own simulator (PyTorch) exactly the same random
+    input, then compared every neuron's spike count in every 50.4 ms window.</p>
+  <div id="liveCheck"><p class="mono">Loading the check…</p></div>
+  <div class="callout"><strong>Why it could drift.</strong> On our test laptop, every neuron's spikes match for the whole
+    check. On other graphics cards they may drift after a while: a GPU's shader compiler can round one multiply-and-add
+    slightly differently, and a neuron sitting exactly at its threshold then fires one step early or late. In a busy
+    network that change spreads. An earlier build of this same kernel did exactly that after 151 ms, with spike totals
+    still within 0.4%. Rerun the check with <code>tools/validate_live_ref.py</code> and
+    <code>tools/validate_live.mjs</code>.</div>
+
+  <h2>Check it yourself</h2>
+  <p>The setups' numbers on this page are recomputed by the checks in the repository. <code>npm run check</code> runs the
+    honesty lint, the data validation (it recomputes all 35 scoreboard counts from the per-fly records), a syntax check
+    and the property tests. <code>npm run walkthrough</code> walks the whole app on the live site, <code>npm run perf</code>
+    times it on a throttled connection, and <code>npm run cards</code> re-measures the experiment cards on the live engine (its last run is in <code>engine/live_cards.jsonl</code>). See the <a data-repo="README.md#checks" href="#">list of checks</a>.</p>
+</section>
+
+<!-- ============================== HOW IT WORKS ============================== -->
+<section id="view-how" class="view doc" hidden aria-label="How it works">
+  <p class="chip luck">How it works</p>
+  <h1>Four things that were never meant to meet.</h1>
+  <p class="lede">Wiredfly stitches a neuroscience dataset, a spiking-neuron simulation, a physics body and a game
+    engine into one loop, then labels every part by who controls it.</p>
+  <p class="pipe-cap">Together they run as one loop, in six steps. Each step is labelled by who controls it.</p>
+  <div class="pipeline">
+    <div class="step"><b>1 · The wiring</b><span>MaleCNS v1.0: every neuron and synapse of one male fruit fly's brain and nerve cord, from electron microscopy.</span><br><span class="chip fly">fly</span></div>
+    <div class="step"><b>2 · The spark</b><span>Our PyTorch port of the Shiu et al. 2024 leaky integrate-and-fire model, run on that wiring in 0.1 ms steps.</span><br><span class="chip fly">fly</span></div>
+    <div class="step"><b>3 · Our mapping</b><span>Reads its walking, stop-signal, escape and tongue neurons every 10 ms and turns them into commands.</span><br><span class="chip ours">our code</span></div>
+    <div class="step"><b>4 · The body</b><span>NeuroMechFly v2 in MuJoCo (FlyGym): our walking program moves its six legs; our jump and landing assist.</span><br><span class="chip ours">our code</span></div>
+    <div class="step"><b>5 · The world</b><span>A platformer level: coins, walking mushroom enemies, a flagpole. Our level code places the coins and aims the enemies.</span><br><span class="chip ours">our code</span></div>
+    <div class="step"><b>6 · Back to the brain</b><span>Our eye model drives its motion cells; our coin rule switches on its sugar cells; with SENSES plugged, our shortcut drives its danger cells.</span><br><span class="chip ours">our code</span></div>
+  </div>
+
+  <h2>Whose is it?</h2>
+  <table>
+    <thead><tr><th>Behaviour on screen</th><th>The fly's own neurons</th><th>Our code</th></tr></thead>
+    <tbody>
+      <tr><td>Walking</td><td>When to walk or stand (DNg100 and the stop-signal candidates), only with WALK cut</td><td>The walking program that moves the legs; with WALK plugged, it also decides when to walk</td></tr>
+      <tr><td>Jumping over an enemy</td><td>The escape neuron's spike (GF)</td><td>The jump and landing assist; with SENSES plugged, spotting the enemy</td></tr>
+      <tr><td>The tongue at a coin</td><td>The tongue motor neuron's spikes (MN9)</td><td>The coin rule that switches its sugar cells on; the tongue animation</td></tr>
+      <tr><td>Starting to walk</td><td>Its walking neurons respond to motion</td><td>The moving sky stripes that give it that motion; our eye model</td></tr>
+      <tr><td>Operating table</td><td>Which cells fire, and how hard, once input arrives</td><td>Which sensory cells get input, and how much (our electrodes, set by you); any snip, disconnect or scramble</td></tr>
+    </tbody>
+  </table>
+
+  <h2>The live brain on your GPU</h2>
+  <ul>
+    <li><b>The data.</b> All 25,582,837 connections of MaleCNS v1.0 among its 166,700 neurons, rebuilt exactly as the
+      runs built them and checked against their graph hash. The neurons are renumbered so that connected cells sit close
+      (by cell type, then by position), and each neuron's targets are delta-coded. That makes about 39 MB to download,
+      plus 2.7 MB of recorded stripe input. Your browser caches them after the first visit.</li>
+    <li><b>The engine.</b> The same model and settings as the runs. Every connection has the same 1.8 ms delay, so the
+      engine runs 18 steps of 0.1 ms in one pass. Every neuron updates on its own GPU thread, and then one workgroup per
+      firing neuron delivers its spikes to its targets. On our test laptop's built-in graphics (Intel Iris Xe) it kept
+      up with real time, even at hundreds of thousands of spikes per second.</li>
+    <li><b>Our electrodes.</b> Random (Poisson) spikes into the cells you pick, at the rate you set: the same kind of
+      input as Shiu et al. and our recorded runs. <i>Moving stripes</i> plays back, every 1.8 ms, the rate our eye model
+      gave each of its 13,579 motion cells during the 1 s of moving sky stripes in a recorded run (run 2, fly 88001).
+      That fly started walking about 0.23 s in, so the later part also carries its own motion.</li>
+    <li><b>Any cell type.</b> Drive or watch any of the 11,751 cell types named in MaleCNS. That covers 164,506 of the
+      166,700 neurons, from the photoreceptors to the leg motor neurons. What you find there is the model's answer to
+      your input; we have not checked it one by one.</li>
+    <li><b>The silencing screen.</b> One read-out neuron's strongest input cell types (by synapse count in MaleCNS),
+      silenced one type at a time with the same input each time: two short runs per type, ranked by what is left of the
+      read-out. It is the in-silico version of a classic lab method, and it runs as fast as your graphics card allows.</li>
+    <li><b>Surgery.</b> <i>Scramble</i> sends every connection to a random partner, so every neuron keeps its number of
+      connections in and out. <i>Snip</i> zeroes the chosen direct connections. <i>Disconnect</i> is Shiu et al.'s
+      silencing: the cells still fire, but their spikes reach no one.</li>
+  </ul>
+
+  <h2>Limits</h2>
+  <ul>
+    <li>A simulated brain on a wiring map is a model. MaleCNS gives the connections, not their exact strengths; the model estimates them from synapse counts and one global scale (0.6), fixed before the game.</li>
+    <li>No learning, no rewards, no training on the level. Also no noise floor, no tiring and no neuromodulation.</li>
+    <li>Our eye model and motion detector are far simpler than a fly's eyes; the escape result without the shortcut is a limit of that front end.</li>
+    <li>Each setup has 16 + 16 flies; the Lab replays one of each.</li>
+    <li>On the Operating table, driving the bitter cells sets off runaway activity across the brain. Real flies do not
+      do that; it shows the limits above. The recorded runs never used those cells.</li>
+  </ul>
+
+  <h2>Credits and licences</h2>
+  <ul>
+    <li>Brain map: MaleCNS v1.0, Berg et al., Cell 2026, CC BY 4.0 (Janelia FlyEM).</li>
+    <li>Neuron model: Shiu et al. 2024 (Nature), reimplemented by us in PyTorch.</li>
+    <li>Body: NeuroMechFly v2 via FlyGym (NeLy-EPFL), Apache License 2.0.</li>
+    <li>Level models: Quaternius (Platformer Game Kit, Ultimate Monsters), CC0. Sky: Poly Haven, CC0.</li>
+    <li>three.js and the meshoptimizer decoder (MIT). Fonts: Space Grotesk and JetBrains Mono (SIL Open Font License).</li>
+  </ul>
+
+  <h2>Development timeline</h2>
+  <p>The simulation pipeline, the eight recorded runs and the level replay were built first, in early November
+    2026. The interactive application was built on top of that engine afterwards:
+    the Lab, the brain jar, the switchboard, the scoreboard and the data checks, and the Operating table with
+    its WebGPU engine and its check against the runs' simulator. Details:
+    <a data-repo="DEVELOPMENT_HISTORY.md" href="#">DEVELOPMENT_HISTORY.md</a> · source: <a data-repo="" href="#">GitHub</a>.</p>
+</section>
+</main>
+
+<footer class="foot">Wiredfly · a real fly's wiring, simulated · no living fly was involved · <a data-repo="" href="#">source</a></footer>
+<div class="toast" id="toast" role="alert" hidden><span id="toastMsg"></span><button class="btn" id="toastRetry" type="button">Retry</button></div>
+<script type="module" src="js/app.js"></script>
+<div id="srAnnounce" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

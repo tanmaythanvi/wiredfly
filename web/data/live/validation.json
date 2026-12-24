@@ -1,0 +1,193 @@
+{
+ "graph_hash": "83022c98aa471d9c031d7f8bcb3f78cdb57f145c51412d4212299ae27c8dc091",
+ "window_ms": 50.400000000000006,
+ "adapter": "intel gen-12lp",
+ "reference": "engine/sim/sim.py (the recorded runs' simulator), PyTorch, CPU, the same Poisson kicks",
+ "protocols": {
+  "sugar_mouth_200Hz": {
+   "electrode": "sugar_mouth",
+   "hz": 200,
+   "ms": 504,
+   "spikes_ref": 11091,
+   "spikes_live": 11091,
+   "identical_windows": 10,
+   "identical_ms": 504,
+   "matched_spike_fraction": 1,
+   "readouts": {
+    "MN9_L": {
+     "ref_hz": 71.4,
+     "live_hz": 71.4
+    },
+    "Foxglove_R": {
+     "ref_hz": 79.4,
+     "live_hz": 79.4
+    },
+    "Bluebell_L": {
+     "ref_hz": 2,
+     "live_hz": 2
+    },
+    "Bluebell_R": {
+     "ref_hz": 21.8,
+     "live_hz": 21.8
+    }
+   },
+   "windows": [
+    {
+     "ref": 761,
+     "live": 761,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 1275,
+     "live": 1275,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 1129,
+     "live": 1129,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 1407,
+     "live": 1407,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 1122,
+     "live": 1122,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 957,
+     "live": 957,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 1204,
+     "live": 1204,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 991,
+     "live": 991,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 1033,
+     "live": 1033,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 1212,
+     "live": 1212,
+     "neurons_differ": 0
+    }
+   ]
+  },
+  "danger_L_8Hz": {
+   "electrode": "danger_L",
+   "hz": 8,
+   "ms": 504,
+   "spikes_ref": 3057,
+   "spikes_live": 3057,
+   "identical_windows": 10,
+   "identical_ms": 504,
+   "matched_spike_fraction": 1,
+   "readouts": {
+    "GF_L": {
+     "ref_hz": 79.4,
+     "live_hz": 79.4
+    },
+    "GF_R": {
+     "ref_hz": 47.6,
+     "live_hz": 47.6
+    }
+   },
+   "windows": [
+    {
+     "ref": 255,
+     "live": 255,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 418,
+     "live": 418,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 223,
+     "live": 223,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 349,
+     "live": 349,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 295,
+     "live": 295,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 320,
+     "live": 320,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 290,
+     "live": 290,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 224,
+     "live": 224,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 329,
+     "live": 329,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 354,
+     "live": 354,
+     "neurons_differ": 0
+    }
+   ]
+  },
+  "bitter_200Hz": {
+   "electrode": "bitter",
+   "hz": 200,
+   "ms": 201.6,
+   "spikes_ref": 29298,
+   "spikes_live": 29298,
+   "identical_windows": 4,
+   "identical_ms": 201.6,
+   "matched_spike_fraction": 1,
+   "readouts": {},
+   "windows": [
+    {
+     "ref": 700,
+     "live": 700,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 1520,
+     "live": 1520,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 5469,
+     "live": 5469,
+     "neurons_differ": 0
+    },
+    {
+     "ref": 21609,
+     "live": 21609,
+     "neurons_differ": 0
+    }
+   ]
+  }
+ }
+}
